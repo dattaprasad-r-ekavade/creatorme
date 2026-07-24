@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Figtree, Syne } from 'next/font/google';
+import { BehaviorTracker } from '@/components/behavior-tracker';
 import { SiteHeader } from '@/components/site-header';
 import './globals.css';
 
@@ -27,6 +28,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${display.variable} ${body.variable} h-full`}>
       <body className="min-h-full flex flex-col antialiased">
+        <BehaviorTracker />
         <SiteHeader />
         <main className="flex-1">{children}</main>
       </body>

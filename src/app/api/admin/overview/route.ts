@@ -10,12 +10,13 @@ export async function GET() {
 
   const db = getDb();
 
-  const [users, creators, unlocks, posts, messages] = await Promise.all([
+  const [users, creators, unlocks, posts, messages, activeSessions] = await Promise.all([
     db.execute('SELECT COUNT(*) AS c FROM users'),
     db.execute('SELECT COUNT(*) AS c FROM creators'),
     db.execute('SELECT COUNT(*) AS c FROM unlocks'),
     db.execute('SELECT COUNT(*) AS c FROM posts'),
     db.execute('SELECT COUNT(*) AS c FROM messages'),
+    db.execute(`SELECT COUNT(*) AS c FROM sessions WHERE expires_at > datetime('now')`),
   ]);
 
   const unlockBreakdown = await db.execute(`
@@ -59,6 +60,39 @@ export async function GET() {
     LIMIT 30
   `);
 
+  const sessions = await db.execute(`
+    SELECT
+      s.id,
+      s.created_at,
+      s.expires_at,
+      u.id AS user_id,
+      u.email,
+      u.name,
+      u.role,
+      CASE WHEN s.expires_at > datetime('now') THEN 1 ELSE 0 END AS is_active
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    ORDER BY s.created_at DESC
+    LIMIT 50
+  `);
+
+  const activity = await db.execute(`
+    SELECT
+      a.id,
+      a.action,
+      a.meta,
+      a.ip,
+      a.user_agent,
+      a.created_at,
+      u.name,
+      u.email,
+      u.role
+    FROM activity_logs a
+    LEFT JOIN users u ON u.id = a.user_id
+    ORDER BY a.created_at DESC
+    LIMIT 100
+  `);
+
   return NextResponse.json({
     stats: {
       users: Number(users.rows[0]?.c || 0),
@@ -66,6 +100,7 @@ export async function GET() {
       unlocks: Number(unlocks.rows[0]?.c || 0),
       posts: Number(posts.rows[0]?.c || 0),
       messages: Number(messages.rows[0]?.c || 0),
+      activeSessions: Number(activeSessions.rows[0]?.c || 0),
       unlockByStatus: unlockBreakdown.rows.map((row) => ({
         status: String(row.status),
         count: Number(row.c),
@@ -108,6 +143,27 @@ export async function GET() {
       createdAt: String(row.created_at),
       username: String(row.username),
       displayName: String(row.display_name),
+    })),
+    sessions: sessions.rows.map((row) => ({
+      id: String(row.id),
+      userId: String(row.user_id),
+      email: String(row.email),
+      name: String(row.name),
+      role: String(row.role),
+      createdAt: String(row.created_at),
+      expiresAt: String(row.expires_at),
+      isActive: Number(row.is_active) === 1,
+    })),
+    activity: activity.rows.map((row) => ({
+      id: String(row.id),
+      action: String(row.action),
+      meta: String(row.meta || ''),
+      ip: String(row.ip || ''),
+      userAgent: String(row.user_agent || ''),
+      createdAt: String(row.created_at),
+      name: row.name ? String(row.name) : null,
+      email: row.email ? String(row.email) : null,
+      role: row.role ? String(row.role) : null,
     })),
   });
 }

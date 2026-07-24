@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function GET() {
@@ -139,6 +140,13 @@ export async function POST(request: Request) {
   await db.execute({
     sql: 'INSERT INTO messages (id, conversation_id, sender_id, body) VALUES (?, ?, ?, ?)',
     args: [messageId, conversationId, user.id, message],
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: 'message.send',
+    meta: { conversationId, messageId, creatorId },
+    request,
   });
 
   return NextResponse.json({ ok: true, conversationId, messageId });

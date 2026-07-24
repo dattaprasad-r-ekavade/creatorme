@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function PATCH(
@@ -19,6 +20,12 @@ export async function PATCH(
     await db.execute({
       sql: 'UPDATE creators SET is_active = ? WHERE id = ?',
       args: [body.isActive ? 1 : 0, id],
+    });
+    await logActivity({
+      userId: user.id,
+      action: 'admin.creator_toggle',
+      meta: { creatorId: id, isActive: body.isActive },
+      request,
     });
   }
 

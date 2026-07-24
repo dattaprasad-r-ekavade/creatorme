@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { AdminTrackingPanel } from '@/components/admin-tracking-panel';
 
 type Overview = {
   stats: {
@@ -10,6 +11,7 @@ type Overview = {
     unlocks: number;
     posts: number;
     messages: number;
+    activeSessions: number;
     unlockByStatus: Array<{ status: string; count: number; totalInr: number }>;
   };
   users: Array<{
@@ -48,6 +50,27 @@ type Overview = {
     createdAt: string;
     username: string;
     displayName: string;
+  }>;
+  sessions: Array<{
+    id: string;
+    userId: string;
+    email: string;
+    name: string;
+    role: string;
+    createdAt: string;
+    expiresAt: string;
+    isActive: boolean;
+  }>;
+  activity: Array<{
+    id: string;
+    action: string;
+    meta: string;
+    ip: string;
+    userAgent: string;
+    createdAt: string;
+    name: string | null;
+    email: string | null;
+    role: string | null;
   }>;
 };
 
@@ -140,13 +163,18 @@ export default function AdminPage() {
         {notice && <p className="mt-2 text-sm text-[var(--danger)]">{notice}</p>}
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="panel">
+        <AdminTrackingPanel />
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {[
           ['Users', data.stats.users],
           ['Creators', data.stats.creators],
           ['Unlocks', data.stats.unlocks],
           ['Posts', data.stats.posts],
           ['Messages', data.stats.messages],
+          ['Active sessions', data.stats.activeSessions],
         ].map(([label, value]) => (
           <div key={String(label)} className="panel">
             <p className="muted text-xs font-semibold uppercase tracking-wide">{label}</p>
@@ -156,7 +184,55 @@ export default function AdminPage() {
       </section>
 
       <section className="panel">
-        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Support payments</h2>
+        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Activity log</h2>
+        <p className="muted mt-1 text-sm">Recent logins and user actions (newest first).</p>
+        <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto">
+          {(data.activity || []).length === 0 && (
+            <p className="muted">No activity recorded yet. New actions will appear here.</p>
+          )}
+          {(data.activity || []).map((a) => (
+            <div key={a.id} className="rounded-xl border border-[var(--line)] p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold font-mono text-[var(--ink)]">{a.action}</p>
+                <span className="muted text-xs">{new Date(a.createdAt).toLocaleString('en-IN')}</span>
+              </div>
+              <p className="muted mt-1 text-xs">
+                {a.name || 'Anonymous'}
+                {a.email ? ` <${a.email}>` : ''}
+                {a.role ? ` · ${a.role}` : ''}
+                {a.ip ? ` · ${a.ip}` : ''}
+              </p>
+              {a.meta && (
+                <p className="mt-1 break-all font-mono text-[0.7rem] text-[var(--muted)]">{a.meta}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Login sessions</h2>
+        <p className="muted mt-1 text-sm">Who created a session (logged in / registered).</p>
+        <div className="mt-4 max-h-[320px] space-y-2 overflow-y-auto">
+          {(data.sessions || []).length === 0 && <p className="muted">No sessions yet.</p>}
+          {(data.sessions || []).map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] p-3 text-sm">
+              <div>
+                <p className="font-semibold">{s.name}</p>
+                <p className="muted text-xs">
+                  {s.email} · {s.role} · started {new Date(s.createdAt).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <span className={`badge ${s.isActive ? 'badge-ok' : 'badge-danger'}`}>
+                {s.isActive ? 'active' : 'expired'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2 className="font-[family-name:var(--font-display)] text-2xl font-bold">Support payment totals</h2>
         <div className="mt-3 flex flex-wrap gap-3">
           {data.stats.unlockByStatus.map((s) => (
             <span key={s.status} className="badge">

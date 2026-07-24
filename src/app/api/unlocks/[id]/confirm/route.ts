@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function POST(
@@ -26,7 +27,7 @@ export async function POST(
   }
 
   const unlockResult = await db.execute({
-    sql: 'SELECT id, status FROM unlocks WHERE id = ? AND creator_id = ?',
+    sql: 'SELECT id, status, fan_user_id FROM unlocks WHERE id = ? AND creator_id = ?',
     args: [id, String(creator.id)],
   });
   if (!unlockResult.rows[0]) {
@@ -40,6 +41,16 @@ export async function POST(
       WHERE id = ?
     `,
     args: [action, action, id],
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: action === 'confirmed' ? 'unlock.confirm' : 'unlock.reject',
+    meta: {
+      unlockId: id,
+      fanUserId: String(unlockResult.rows[0].fan_user_id),
+    },
+    request,
   });
 
   return NextResponse.json({ ok: true, status: action });

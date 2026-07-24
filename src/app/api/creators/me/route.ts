@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function GET() {
@@ -101,6 +102,11 @@ export async function PATCH(request: Request) {
       sql: 'UPDATE creators SET is_active = ? WHERE user_id = ?',
       args: [body.isActive ? 1 : 0, user.id],
     });
+    await logActivity({
+      userId: user.id,
+      action: body.isActive ? 'creator.activate' : 'creator.deactivate',
+      request,
+    });
     return NextResponse.json({ ok: true });
   }
 
@@ -137,6 +143,13 @@ export async function PATCH(request: Request) {
     });
   }
 
+  await logActivity({
+    userId: user.id,
+    action: 'creator.profile_update',
+    meta: { unlockPriceInr: Math.round(unlockPriceInr), isActive },
+    request,
+  });
+
   return NextResponse.json({ ok: true });
 }
 
@@ -168,6 +181,13 @@ export async function POST(request: Request) {
   await db.execute({
     sql: 'INSERT INTO posts (id, creator_id, content, media_type, is_locked) VALUES (?, ?, ?, ?, ?)',
     args: [id, String(creator.id), content, 'text', isLocked],
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: 'creator.post_create',
+    meta: { postId: id, isLocked: isLocked === 1 },
+    request,
   });
 
   return NextResponse.json({ ok: true, id });

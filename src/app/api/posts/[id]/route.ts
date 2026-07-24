@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const user = await getCurrentUser();
@@ -26,6 +27,13 @@ export async function DELETE(
   if (result.rowsAffected === 0) {
     return NextResponse.json({ error: 'Post not found.' }, { status: 404 });
   }
+
+  await logActivity({
+    userId: user.id,
+    action: 'creator.post_delete',
+    meta: { postId: id },
+    request,
+  });
 
   return NextResponse.json({ ok: true });
 }

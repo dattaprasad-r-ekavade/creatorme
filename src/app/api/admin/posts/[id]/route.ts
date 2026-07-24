@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const user = await getCurrentUser();
@@ -16,6 +17,13 @@ export async function DELETE(
   await db.execute({
     sql: 'DELETE FROM posts WHERE id = ?',
     args: [id],
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: 'admin.post_delete',
+    meta: { postId: id },
+    request,
   });
 
   return NextResponse.json({ ok: true });

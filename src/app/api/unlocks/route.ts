@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function POST(request: Request) {
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
 
   const db = getDb();
   const creatorResult = await db.execute({
-    sql: 'SELECT id, user_id, unlock_price_inr, upi_id FROM creators WHERE id = ? AND is_active = 1',
+    sql: 'SELECT id, user_id, unlock_price_inr, upi_id, username FROM creators WHERE id = ? AND is_active = 1',
     args: [creatorId],
   });
   const creator = creatorResult.rows[0];
@@ -41,26 +42,40 @@ export async function POST(request: Request) {
     args: [user.id, creatorId],
   });
 
+  let unlockId: string;
+
   if (existing.rows[0]) {
     const status = String(existing.rows[0].status);
     if (status === 'confirmed') {
       return NextResponse.json({ error: 'Already unlocked.' }, { status: 409 });
     }
+    unlockId = String(existing.rows[0].id);
     await db.execute({
       sql: `UPDATE unlocks SET utr = ?, status = 'pending', amount_inr = ? WHERE id = ?`,
-      args: [utr, Number(creator.unlock_price_inr), String(existing.rows[0].id)],
+      args: [utr, Number(creator.unlock_price_inr), unlockId],
     });
-    return NextResponse.json({ ok: true, id: String(existing.rows[0].id), status: 'pending' });
+  } else {
+    unlockId = nanoid();
+    await db.execute({
+      sql: `
+        INSERT INTO unlocks (id, fan_user_id, creator_id, amount_inr, utr, status)
+        VALUES (?, ?, ?, ?, ?, 'pending')
+      `,
+      args: [unlockId, user.id, creatorId, Number(creator.unlock_price_inr), utr],
+    });
   }
 
-  const id = nanoid();
-  await db.execute({
-    sql: `
-      INSERT INTO unlocks (id, fan_user_id, creator_id, amount_inr, utr, status)
-      VALUES (?, ?, ?, ?, ?, 'pending')
-    `,
-    args: [id, user.id, creatorId, Number(creator.unlock_price_inr), utr],
+  await logActivity({
+    userId: user.id,
+    action: 'unlock.submit',
+    meta: {
+      unlockId,
+      creatorId,
+      username: String(creator.username),
+      amountInr: Number(creator.unlock_price_inr),
+    },
+    request,
   });
 
-  return NextResponse.json({ ok: true, id, status: 'pending' });
+  return NextResponse.json({ ok: true, id: unlockId, status: 'pending' });
 }

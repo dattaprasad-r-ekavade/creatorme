@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function PATCH(
@@ -22,6 +23,12 @@ export async function PATCH(
     await db.execute({
       sql: 'UPDATE users SET is_admin = ? WHERE id = ?',
       args: [body.isAdmin ? 1 : 0, id],
+    });
+    await logActivity({
+      userId: user.id,
+      action: 'admin.user_admin_toggle',
+      meta: { targetUserId: id, isAdmin: body.isAdmin },
+      request,
     });
   }
 

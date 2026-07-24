@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSession, verifyPassword } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function POST(request: Request) {
@@ -19,15 +20,33 @@ export async function POST(request: Request) {
     });
     const row = result.rows[0];
     if (!row) {
+      await logActivity({
+        action: 'auth.login_failed',
+        meta: { email },
+        request,
+      });
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
     const ok = await verifyPassword(password, String(row.password_hash));
     if (!ok) {
+      await logActivity({
+        userId: String(row.id),
+        action: 'auth.login_failed',
+        meta: { email },
+        request,
+      });
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
     await createSession(String(row.id));
+    await logActivity({
+      userId: String(row.id),
+      action: 'auth.login',
+      meta: { email, role: String(row.role) },
+      request,
+    });
+
     return NextResponse.json({
       ok: true,
       role: String(row.role),

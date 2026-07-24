@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { createSession, hashPassword } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function POST(request: Request) {
@@ -67,6 +68,12 @@ export async function POST(request: Request) {
     }
 
     await createSession(userId);
+    await logActivity({
+      userId,
+      action: 'auth.register',
+      meta: { email, role, username: role === 'creator' ? username : undefined },
+      request,
+    });
 
     return NextResponse.json({ ok: true, role });
   } catch (err) {

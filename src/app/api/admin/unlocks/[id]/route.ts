@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { logActivity } from '@/lib/activity';
 import { getDb } from '@/lib/db';
 
 export async function POST(
@@ -31,6 +32,13 @@ export async function POST(
       WHERE id = ?
     `,
     args: [action, action, id],
+  });
+
+  await logActivity({
+    userId: user.id,
+    action: 'admin.unlock_resolve',
+    meta: { unlockId: id, status: action },
+    request,
   });
 
   return NextResponse.json({ ok: true, status: action });
